@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from apscheduler.triggers.cron import CronTrigger
 from shared_constants import WaveshareDisplay
@@ -33,6 +33,12 @@ def parse_time_period(time_str: str) -> timedelta:
     return value * mapping[unit]
 
 
+def _to_aware(d: datetime) -> datetime:
+    if d.tzinfo is None or d.tzinfo.utcoffset(d) is None:
+        return d.replace(tzinfo=timezone.utc)
+    return d
+
+
 def count_cron_occurrences(cron_str: str, period: timedelta, start: datetime | None = None) -> int:
     """Count how many times a cron expression fires within a time period."""
     if not cron_str:
@@ -41,13 +47,17 @@ def count_cron_occurrences(cron_str: str, period: timedelta, start: datetime | N
     trigger = CronTrigger.from_crontab(cron_str)
 
     if start is None:
-        start = datetime.now()
+        start = datetime.now(timezone.utc)
+    start = _to_aware(start)
     end = start + period
 
     count = 0
     next_time = trigger.get_next_fire_time(start, start)
 
-    while next_time and next_time <= end:
+    while next_time is not None:
+        next_time = _to_aware(next_time)
+        if next_time > end:
+            break
         count += 1
         next_time = trigger.get_next_fire_time(next_time, next_time)
 
