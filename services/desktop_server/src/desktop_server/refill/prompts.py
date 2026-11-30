@@ -52,21 +52,21 @@ def refill_prompts(
 
     logger.info(f"Found {len(display_models)} display model(s) registered:")
     for display_model in display_models:
-        logger.info(f"  {display_model.value} -> {color_range_from_display(display_model)}")
+        logger.info(f"  '{display_model.value}' -> '{color_range_from_display(display_model)}'")
 
-    logger.info(f"Theme: {theme}")
+    logger.info(f"Theme: '{theme}'")
     if time_period:
-        logger.info(f"Time period: {time_period} using {model}")
+        logger.info(f"Time period: '{time_period}' using '{model}'")
 
     with ollama_session(model):
         for display_model in display_models:
             n = counts[display_model]
             color_range = color_range_from_display(display_model)
 
-            logger.info(f"Generating {n} prompts for {display_model.value} ({color_range})...")
+            logger.info(f"Generating {n} prompts for '{display_model.value}' ({color_range})...")
 
             if n <= 0:
-                logger.info(f"Skipping {display_model.value}, no prompts needed")
+                logger.info(f"Skipping '{display_model.value}', no prompts needed")
                 continue
 
             prompts = generate_prompts_for_themes(
