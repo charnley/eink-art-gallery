@@ -71,6 +71,18 @@ uninstall-service:
 	sudo rm /etc/systemd/system/${service_name}.service
 	sudo systemctl daemon-reload
 
+log-service:
+	journalctl -u ${service_name} -f
+
+log-service-live:
+	journalctl -u ${service_name} -f
+
+log-service-error:
+	journalctl -u ${service_name} -p err
+
+log-service-boot-1:
+	journalctl -u ${service_name} -b -1
+
 # development
 
 test:
