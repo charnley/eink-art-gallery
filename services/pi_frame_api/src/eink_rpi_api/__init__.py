@@ -57,7 +57,7 @@ app = FastAPI(lifespan=lifespan, version=__version__, title=__title__)
 
 
 @app.post("/display/image")
-async def display_image(file: UploadFile):
+def display_image(file: UploadFile):
     """Upload pillow supported image"""
 
     epd_type = displaying.EPD_TYPE
@@ -67,7 +67,7 @@ async def display_image(file: UploadFile):
 
     logging.info(f"displaying {filename} of type {content_type} on {displaying.EPD_TYPE}")
 
-    request_object_content = await file.read()
+    request_object_content = file.file.read()
     image = Image.open(BytesIO(request_object_content))
 
     width, height = image.size
@@ -76,9 +76,10 @@ async def display_image(file: UploadFile):
         logger.error("Wrong size")
         raise HTTPException(status_code=400, detail=f"Bad input size '{width}x{height}'")
 
-    displaying.init()
-    displaying.display(image)
-    displaying.sleep()
+    with displaying.session():
+        displaying.init()
+        displaying.display(image)
+        displaying.sleep()
 
 
 class TextPost(BaseModel):
@@ -87,7 +88,7 @@ class TextPost(BaseModel):
 
 
 @app.post("/display/text")
-async def display_text(body: TextPost):
+def display_text(body: TextPost):
     """Set the text of the display"""
     text = body.text
     with_date = body.include_date
@@ -100,17 +101,19 @@ async def display_text(body: TextPost):
 
     image = get_basic_text(text, with_date=with_date, height=epd_type.height, width=epd_type.width)
 
-    displaying.init()
-    displaying.display(image)
-    displaying.sleep()
+    with displaying.session():
+        displaying.init()
+        displaying.display(image)
+        displaying.sleep()
 
 
 @app.post("/display/clear")
-async def set_clear():
+def set_clear():
     """Reset the display"""
-    displaying.init()
-    displaying.clear()
-    displaying.sleep()
+    with displaying.session():
+        displaying.init()
+        displaying.clear()
+        displaying.sleep()
 
 
 @app.get("/status")

@@ -50,6 +50,28 @@ dev:
 start:
 	${python} -m ${package} --start --port ${port} --logging-config ./logging_config.yaml
 
+# system service
+
+service_name=eink-frame-api
+service_user=$(shell id -un)
+
+build-service:
+	test -d ${ROOT_DIR}/env
+	test -x ${ROOT_DIR}/${python}
+	SERVICE_USER=${service_user} ROOT_DIR=${ROOT_DIR} PORT=${port} \
+	cat ${ROOT_DIR}/systemd/${service_name}.service.in | envsubst '$${SERVICE_USER} $${ROOT_DIR} $${PORT}' > ${ROOT_DIR}/systemd/${service_name}.service
+
+install-service:
+	sudo cp ${ROOT_DIR}/systemd/${service_name}.service /etc/systemd/system/${service_name}.service
+	sudo systemctl daemon-reload
+	sudo systemctl enable --now ${service_name}
+	systemctl status ${service_name} --no-pager
+
+uninstall-service:
+	sudo systemctl disable --now ${service_name}
+	sudo rm /etc/systemd/system/${service_name}.service
+	sudo systemctl daemon-reload
+
 # development
 
 test:

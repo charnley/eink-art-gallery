@@ -1,5 +1,7 @@
 import logging
+import threading
 import time
+from contextlib import contextmanager
 from functools import cache
 from pathlib import Path
 from typing import Any, Optional
@@ -21,6 +23,17 @@ EPD_TYPE: WaveshareDisplay
 # Reuse a single EPD instance across the process lifetime to avoid
 # leaking SPI/GPIO resources and frame-buffer memory on every call.
 _epd_instance: Optional[Any] = None
+
+# Serialise all access to the display (API requests + nightly job run in
+# different threads; concurrent SPI/GPIO access can hang the busy-wait loop).
+_lock = threading.RLock()
+
+
+@contextmanager
+def session():
+    """Hold the display lock for a full init -> draw -> sleep sequence."""
+    with _lock:
+        yield
 
 
 @cache
