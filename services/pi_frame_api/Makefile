@@ -58,8 +58,7 @@ service_user=$(shell id -un)
 build-service:
 	test -d ${ROOT_DIR}/env
 	test -x ${ROOT_DIR}/${python}
-	SERVICE_USER=${service_user} ROOT_DIR=${ROOT_DIR} PORT=${port} \
-	cat ${ROOT_DIR}/systemd/${service_name}.service.in | envsubst '$${SERVICE_USER} $${ROOT_DIR} $${PORT}' > ${ROOT_DIR}/systemd/${service_name}.service
+	SERVICE_USER=${service_user} ROOT_DIR=${ROOT_DIR} PORT=${port} envsubst '$${SERVICE_USER} $${ROOT_DIR} $${PORT}' < ${ROOT_DIR}/systemd/${service_name}.service.in > ${ROOT_DIR}/systemd/${service_name}.service
 
 install-service:
 	sudo cp ${ROOT_DIR}/systemd/${service_name}.service /etc/systemd/system/${service_name}.service
