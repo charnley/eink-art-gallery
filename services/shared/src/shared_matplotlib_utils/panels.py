@@ -1,16 +1,20 @@
 """The pictures this package actually draws: text, a 404, and a wifi code."""
 
+import re
 from datetime import datetime
+from typing import Any, Callable, Literal
 
-import qrcode
+import numpy as np
+import qrcode  # type: ignore[import-untyped]
 from matplotlib.figure import Figure
 from matplotlib.offsetbox import AnnotationBbox, OffsetImage
 from PIL.Image import Image as PilImage
+
 from shared_constants import DATE_FORMAT_SHORT, IMAGE_DPI, IMAGE_HEIGHT, IMAGE_WIDTH
 
-from .badge import balance_date, draw_date
-from .canvas import BBOX, FONT, FONT_MONO, figure_image, new_figure
-from .layout import MAX_COLUMNS, FontMetrics, choose_columns, place_text
+from .canvas import FONT, FONT_MONO, figure_image, new_figure
+from .layout import Box, FontMetrics, Placement, fit_columns, fit_poster, get_metrics
+from .tag import draw_tag
 
 # Poster: a centered block. A long line may wrap only while the type is still
 # below a comfortable size and the block is using less than half the box.
@@ -33,27 +37,16 @@ BAND_WITH_DATE = (0.20, 0.92)
 def text_lines(text: str, max_blank_run: int = 1) -> list[str]:
     """Newlines are the lines. Runs of blank lines collapse to max_blank_run."""
 
-    text = text.replace("\r\n", "\n").replace("\r", "\n").strip("\n")
-    if not text.strip():
-        return []
-
     lines: list[str] = []
     blank_run = 0
-    for line in text.split("\n"):
-        stripped = line.strip()
-        if not stripped:
-            blank_run += 1
-            if blank_run <= max_blank_run:
-                lines.append("")
-            continue
-        blank_run = 0
-        lines.append(stripped)
-
-    while lines and lines[0] == "":
-        lines.pop(0)
-    while lines and lines[-1] == "":
-        lines.pop()
-    return lines
+    for line in text.splitlines():
+        line = line.strip()
+        blank_run = 0 if line else blank_run + 1
+        if line or blank_run <= max_blank_run:
+            lines.append(line)
+    start = next((i for i, line in enumerate(lines) if line), len(lines))
+    end = next((i for i in range(len(lines), start, -1) if lines[i - 1]), start)
+    return lines[start:end]
 
 
 def split_sentences(text: str) -> str:
@@ -61,133 +54,116 @@ def split_sentences(text: str) -> str:
 
     lines: list[str] = []
     for line in text_lines(text, max_blank_run=2):
-        if not line:
-            lines.append("")
-            continue
-        trailing_dot = line.endswith(".")
-        pieces = line.split(".")
-        if trailing_dot:
-            pieces = pieces[:-1]
-        for index, piece in enumerate(pieces):
-            piece = piece.strip()
-            if not piece:
-                continue
-            if index < len(pieces) - 1 or trailing_dot:
-                lines.append(f"{piece}.")
-            else:
-                lines.append(piece)
-    return "\n".join(lines).strip("\n")
+        sentences = [part.strip() for part in re.split(r"(?<=\.)", line)]
+        lines.extend([part for part in sentences if part] or [""])
+    return "\n".join(lines)
 
 
-def _finish(fig: Figure, with_date: bool) -> PilImage:
-    """Rasterize the figure. With a date, even the time-tag padding."""
+def _render(
+    width: int,
+    height: int,
+    with_date: bool,
+    draw: Callable[[Figure], None],
+    tag: str | None = None,
+) -> PilImage:
+    """Make a blank figure, let draw fill it, add the corner tag, and rasterize.
 
-    image = figure_image(fig)
-    if with_date:
-        image = balance_date(image)
-    return image
-
-
-def _draw_block(fig: Figure, rows: list[str], size: float, font: dict, linespacing: float) -> None:
-    """Draw the poster lines, centered on the figure."""
-
-    fig.text(
-        0.5,
-        0.5,
-        "\n".join(rows),
-        ha="center",
-        va="center",
-        multialignment="center",
-        fontsize=size,
-        linespacing=linespacing,
-        **font,
-    )
-
-
-def _poster(text: str, font: dict, width: int, height: int, with_date: bool, split_on_dot: bool) -> PilImage:
-    """Centered poster. split_on_dot puts each sentence on its own line."""
-
-    source = split_sentences(text) if split_on_dot else text
-    lines = text_lines(source, max_blank_run=2)
-    fig, ax = new_figure(width=width, height=height)
-    ax.axis("off")
-    if lines:
-        metrics = FontMetrics(font, POSTER_LEADING, IMAGE_DPI)
-        height_frac = POSTER_HEIGHT_WITH_DATE if with_date else POSTER_HEIGHT
-        placed = place_text(
-            lines,
-            metrics,
-            POSTER_WIDTH * width,
-            height_frac * height,
-            max_size=10_000,
-            grow_up_to=COMFORTABLE_SIZE * height,
-        )
-        _draw_block(fig, placed.rows[0], placed.size, font, POSTER_LEADING)
-    if with_date:
-        draw_date(ax, datetime.now(), width, IMAGE_DPI)
-    return _finish(fig, with_date)
-
-
-def _column_top(block_height: float, canvas_height: float, band: tuple[float, float]) -> float:
-    """Figure-fraction y for the top of the column stack.
-
-    The stack is centered, then moved up so it stays inside the band. The
-    lower edge of the band keeps the text clear of the date.
+    The tag is the given text, or the current date when with_date is set.
     """
 
-    center = canvas_height / 2
-    bottom = center - block_height / 2
-    top = center + block_height / 2
-    low, high = band[0] * canvas_height, band[1] * canvas_height
-    if bottom < low:
-        top += low - bottom
-    if top > high:
-        top = high
-    return top / canvas_height
+    fig, ax = new_figure(width=width, height=height)
+    ax.axis("off")
+    draw(fig)
+    if tag is None and with_date:
+        tag = datetime.now().strftime(DATE_FORMAT_SHORT)
+    if tag:
+        draw_tag(ax, tag, width)
+    return figure_image(fig)
+
+
+def place_poster(
+    lines: list[str], font: dict[str, Any], width: int, height: int, with_date: bool
+) -> Placement:
+    """Where the centered poster text goes."""
+
+    metrics = get_metrics(font, POSTER_LEADING, IMAGE_DPI)
+    height_fraction = POSTER_HEIGHT_WITH_DATE if with_date else POSTER_HEIGHT
+    box = Box(POSTER_WIDTH * width, height_fraction * height)
+    return fit_poster(lines, metrics, box, grow_up_to=COMFORTABLE_SIZE * height)
+
+
+def place_columns(
+    lines: list[str],
+    metrics: FontMetrics,
+    width: int,
+    height: int,
+    with_date: bool,
+    columns: int | Literal["auto"],
+) -> Placement:
+    """Where the column text goes."""
+
+    band = BAND_WITH_DATE if with_date else BAND
+    box = Box(COLUMN_WIDTH * width, (band[1] - band[0]) * height)
+    max_size = metrics.size_for_line(height, COLUMN_MAX_LINE)
+    return fit_columns(lines, metrics, box, columns=columns, max_size=max_size)
+
+
+def _poster(
+    text: str, font: dict[str, Any], width: int, height: int, with_date: bool, split_on_dot: bool
+) -> PilImage:
+    """Centered poster. split_on_dot puts each sentence on its own line."""
+
+    lines = text_lines(split_sentences(text) if split_on_dot else text, max_blank_run=2)
+
+    def draw(fig: Figure) -> None:
+        if not lines:
+            return
+        placed = place_poster(lines, font, width, height, with_date)
+        fig.text(
+            0.5,
+            0.5,
+            "\n".join(placed.rows[0]),
+            ha="center",
+            va="center",
+            multialignment="center",
+            fontsize=placed.size,
+            linespacing=POSTER_LEADING,
+            **font,
+        )
+
+    return _render(width, height, with_date, draw)
 
 
 def _columns(
     text: str,
-    font: dict,
+    font: dict[str, Any],
     width: int,
     height: int,
     with_date: bool,
-    columns: int | None,
+    columns: int | Literal["auto"],
 ) -> PilImage:
-    """Left-aligned lines, drawn as written.
-
-    columns None tries one, two, and three columns and keeps an extra column
-    only when the type grows enough. A given count is clamped to 1..MAX_COLUMNS.
-    """
+    """Left-aligned lines, drawn as written, one text block per column."""
 
     lines = text_lines(text, max_blank_run=1)
-    fig, ax = new_figure(width=width, height=height)
-    ax.axis("off")
-    if lines:
-        metrics = FontMetrics(font, COLUMN_LEADING, IMAGE_DPI)
-        band = BAND_WITH_DATE if with_date else BAND
-        box_width = COLUMN_WIDTH * width
-        box_height = (band[1] - band[0]) * height
-        max_size = metrics.size_for_line(height, COLUMN_MAX_LINE)
-        if columns is None:
-            limit = max(1, min(MAX_COLUMNS, sum(1 for line in lines if line)))
-            options = [
-                place_text(lines, metrics, box_width, box_height, columns=count, max_size=max_size)
-                for count in range(1, limit + 1)
-            ]
-            placed = choose_columns(options)
-        else:
-            count = max(1, min(int(columns), MAX_COLUMNS))
-            placed = place_text(lines, metrics, box_width, box_height, columns=count, max_size=max_size)
 
-        tallest = max(len(rows) for rows in placed.rows)
-        top = _column_top(metrics.block_height(tallest, placed.size), height, band)
-        span = len(placed.rows)
-        column_width = (box_width - placed.gutter * (span - 1)) / span
-        pitch = column_width + placed.gutter
+    def draw(fig: Figure) -> None:
+        if not lines:
+            return
+        metrics = get_metrics(font, COLUMN_LEADING, IMAGE_DPI)
+        placed = place_columns(lines, metrics, width, height, with_date, columns)
+
+        # Center the stack vertically, but keep it in the band (clear of the date).
+        band = BAND_WITH_DATE if with_date else BAND
+        block = metrics.block_height(max(len(rows) for rows in placed.rows), placed.size) / height
+        top = min(band[1], max(0.5 + block / 2, band[0] + block))
+
+        column_width = (
+            COLUMN_WIDTH * width - placed.gutter * (placed.columns - 1)
+        ) / placed.columns
+        pitch = (column_width + placed.gutter) / width
         for index, rows in enumerate(placed.rows):
             fig.text(
-                COLUMN_LEFT + index * pitch / width,
+                COLUMN_LEFT + index * pitch,
                 top,
                 "\n".join(rows),
                 ha="left",
@@ -197,9 +173,8 @@ def _columns(
                 clip_on=False,
                 **font,
             )
-    if with_date:
-        draw_date(ax, datetime.now(), width, IMAGE_DPI)
-    return _finish(fig, with_date)
+
+    return _render(width, height, with_date, draw)
 
 
 def get_basic_text(
@@ -209,61 +184,38 @@ def get_basic_text(
     width: int = IMAGE_WIDTH,
     height: int = IMAGE_HEIGHT,
     split_on_dot: bool = True,
-    columns: int | None = None,
-    use_auto_column: bool = False,
+    columns: int | Literal["auto"] | None = None,
 ) -> PilImage:
-    """Centered text, or left-aligned lines when columns are requested.
+    """Centered text, or left-aligned lines when columns is given.
 
     Centered text puts each sentence on its own line unless split_on_dot is
     false. Column text is drawn as written: newlines are the lines and a
-    blank line is a gap. use_auto_column picks one to three columns. An
-    explicit columns value wins.
+    blank line is a gap. columns is a count from 1 to MAX_COLUMNS, or "auto"
+    to let the text pick.
     """
 
-    chosen = FONT if font is None else font
-    if use_auto_column or columns is not None:
-        forced = None if use_auto_column and columns is None else columns
-        return _columns(text, chosen, width, height, with_date, forced)
-    return _poster(text, chosen, width, height, with_date, split_on_dot)
+    font = FONT if font is None else font
+    if columns is None:
+        return _poster(text, font, width, height, with_date, split_on_dot)
+    return _columns(text, font, width, height, with_date, columns)
 
 
 def get_basic_404(reason, width: int = IMAGE_WIDTH, height: int = IMAGE_HEIGHT) -> PilImage:
-    """A large mono 404, with reason in the corner badge.
+    """A large mono 404, with reason in the corner tag.
 
-    reason None is the current time. Any other reason is split into one
-    line per sentence. The badge keeps the font em-box padding.
+    reason None is the current time. Any other reason gets one line per sentence.
     """
-
-    fig, ax = new_figure(width=width, height=height)
-    ax.axis("off")
-    label = "404"
-    metrics = FontMetrics(FONT_MONO, linespacing=1.0, dpi=IMAGE_DPI)
-    ax.text(
-        0.5,
-        0.55,
-        label,
-        va="center",
-        ha="center",
-        fontsize=metrics.size_for_width(label, 0.35 * width),
-        **FONT_MONO,
-    )
 
     if reason is None:
         reason = datetime.now().strftime(DATE_FORMAT_SHORT)
-    reason = ".\n".join(part.strip() for part in str(reason).split(".")).strip()
-    stamp = datetime.now().strftime(DATE_FORMAT_SHORT)
-    ax.text(
-        1.0,
-        0,
-        reason,
-        va="bottom",
-        ha="right",
-        bbox=BBOX,
-        color="white",
-        fontsize=metrics.size_for_width(stamp, 0.15 * width),
-        **FONT_MONO,
-    )
-    return figure_image(fig)
+    sentences = [part.strip() for part in str(reason).split(".")]
+    tag = ".\n".join(sentences).strip()
+
+    def draw(fig: Figure) -> None:
+        size = get_metrics(FONT_MONO, 1.0, IMAGE_DPI).size_for_width("404", 0.35 * width)
+        fig.text(0.5, 0.55, "404", va="center", ha="center", fontsize=size, **FONT_MONO)
+
+    return _render(width, height, False, draw, tag=tag)
 
 
 def generate_wifi_qrcode(ssid: str, password: str, wifi_type: str = "WPA") -> PilImage:
@@ -293,8 +245,10 @@ def get_basic_wifi(
 
     fig, ax = new_figure(width=width, height=height)
     qr_image = generate_wifi_qrcode(wifi_name, wifi_password, wifi_type=wifi_type)
-    imagebox = OffsetImage(qr_image, zoom=1.0)
+    imagebox = OffsetImage(np.asarray(qr_image), zoom=1.0)
     imagebox.image.axes = ax
-    ax.add_artist(AnnotationBbox(imagebox, (0.5, 0.5), xycoords="axes fraction", bboxprops={"lw": 0}))
+    ax.add_artist(
+        AnnotationBbox(imagebox, (0.5, 0.5), xycoords="axes fraction", bboxprops={"lw": 0})
+    )
     ax.axis("off")
     return figure_image(fig)
