@@ -84,6 +84,9 @@ def display_image(file: UploadFile):
 
 class TextPost(BaseModel):
     text: str = "Hello"
+    # Newlines are the lines. False: centered poster text.
+    # True: left-aligned lines in auto-fitted columns (e.g. a shopping list).
+    use_columns: bool = False
     include_date: bool = True
 
 
@@ -99,7 +102,13 @@ def display_text(body: TextPost):
         logger.info("Not text to display, ignored.")
         return
 
-    image = get_basic_text(text, with_date=with_date, height=epd_type.height, width=epd_type.width)
+    image = get_basic_text(
+        text,
+        with_date=with_date,
+        height=epd_type.height,
+        width=epd_type.width,
+        columns="auto" if body.use_columns else None,
+    )
 
     with displaying.session():
         displaying.init()
