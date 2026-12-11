@@ -8,7 +8,7 @@ import pytest
 
 from shared_constants import IMAGE_HEIGHT, IMAGE_WIDTH
 from shared_matplotlib_utils import get_basic_404, get_basic_text, get_basic_wifi
-from shared_matplotlib_utils.panels import split_sentences, text_lines
+from shared_matplotlib_utils.panels import text_lines
 
 LONG = "Remember to water the plants, feed the cat, and take out the recycling before leaving"
 LIST = "\n".join(f"item {i}" for i in range(14))
@@ -29,9 +29,9 @@ def test_text_lines_collapses_blank_runs():
     assert text_lines("\r\nfoo\r\n") == ["foo"]
 
 
-def test_split_sentences():
-    assert split_sentences("One. Two. Three.") == "One.\nTwo.\nThree."
-    assert split_sentences("a\n\nb. c") == "a\n\nb.\nc"
+def test_periods_do_not_start_a_line():
+    assert text_lines("One. Two. Three.") == ["One. Two. Three."]
+    assert text_lines("One.\nTwo.") == ["One.", "Two."]
 
 
 @pytest.mark.parametrize("name", TEXTS)

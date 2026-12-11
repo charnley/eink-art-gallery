@@ -1,4 +1,4 @@
-"""The corner tag: white text on a black box, flush with the bottom-right corner."""
+"""The corner tag: white text on a black box, on the axes' bottom-right corner."""
 
 from datetime import datetime
 
@@ -20,11 +20,12 @@ POINTS_PER_INCH = 72
 
 
 def draw_tag(ax: Axes, text: str, width: int) -> None:
-    """Draw text (one or more lines) in a black box in the bottom-right corner.
+    """Draw text in a black box on the bottom-right corner of the axes.
 
     The type size is fixed: a date label spans TAG_WIDTH of the panel width.
-    The box is fitted to the ink of the text, not to the font's em box, so the
-    margin is even on all sides. Everything is placed in pixels.
+    The box is fitted to the ink of the text, so the margin is even on all
+    sides. It sits on the axes corner, inset from the figure edge by the
+    subplot margin, with its vertical center on the axes baseline.
     """
 
     fig = ax.figure
@@ -46,11 +47,17 @@ def draw_tag(ax: Axes, text: str, width: int) -> None:
     ink_width = max(e.width for e in extents) * px
     pad = TAG_PAD * (top - bottom) / len(lines)
 
-    box_left = fig.bbox.width - ink_width - 2 * pad
+    box_width = ink_width + 2 * pad
+    box_height = top - bottom + 2 * pad
+    # Axes corner in pixels. The right edge of the box lands there, and the
+    # box is centered on the axes baseline so it hangs into the margin.
+    axes = ax.get_position()
+    box_left = axes.x1 * fig.bbox.width - box_width
+    box_bottom = axes.y0 * fig.bbox.height - box_height / 2
     box = Rectangle(
-        (box_left, 0),
-        ink_width + 2 * pad,
-        top - bottom + 2 * pad,
+        (box_left, box_bottom),
+        box_width,
+        box_height,
         facecolor="black",
         edgecolor="none",
         transform=IdentityTransform(),
@@ -60,8 +67,8 @@ def draw_tag(ax: Axes, text: str, width: int) -> None:
     ax.add_patch(box)
     for line, base, e in zip(lines, baselines, extents):
         ax.text(
-            fig.bbox.width - pad - e.x1 * px,  # right-align the ink
-            pad - bottom + base,
+            box_left + box_width - pad - e.x1 * px,  # right-align the ink
+            box_bottom + pad - bottom + base,
             line,
             ha="left",
             va="baseline",

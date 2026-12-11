@@ -1,6 +1,5 @@
 """The pictures this package actually draws: text, a 404, and a wifi code."""
 
-import re
 from datetime import datetime
 from typing import Any, Callable, Literal
 
@@ -47,16 +46,6 @@ def text_lines(text: str, max_blank_run: int = 1) -> list[str]:
     start = next((i for i, line in enumerate(lines) if line), len(lines))
     end = next((i for i in range(len(lines), start, -1) if lines[i - 1]), start)
     return lines[start:end]
-
-
-def split_sentences(text: str) -> str:
-    """Put each sentence on its own line and keep a blank line the author wrote."""
-
-    lines: list[str] = []
-    for line in text_lines(text, max_blank_run=2):
-        sentences = [part.strip() for part in re.split(r"(?<=\.)", line)]
-        lines.extend([part for part in sentences if part] or [""])
-    return "\n".join(lines)
 
 
 def _render(
@@ -108,12 +97,10 @@ def place_columns(
     return fit_columns(lines, metrics, box, columns=columns, max_size=max_size)
 
 
-def _poster(
-    text: str, font: dict[str, Any], width: int, height: int, with_date: bool, split_on_dot: bool
-) -> PilImage:
-    """Centered poster. split_on_dot puts each sentence on its own line."""
+def _poster(text: str, font: dict[str, Any], width: int, height: int, with_date: bool) -> PilImage:
+    """Centered poster. Newlines are the lines."""
 
-    lines = text_lines(split_sentences(text) if split_on_dot else text, max_blank_run=2)
+    lines = text_lines(text, max_blank_run=2)
 
     def draw(fig: Figure) -> None:
         if not lines:
@@ -183,33 +170,31 @@ def get_basic_text(
     font: dict | None = None,
     width: int = IMAGE_WIDTH,
     height: int = IMAGE_HEIGHT,
-    split_on_dot: bool = True,
     columns: int | Literal["auto"] | None = None,
 ) -> PilImage:
     """Centered text, or left-aligned lines when columns is given.
 
-    Centered text puts each sentence on its own line unless split_on_dot is
-    false. Column text is drawn as written: newlines are the lines and a
-    blank line is a gap. columns is a count from 1 to MAX_COLUMNS, or "auto"
-    to let the text pick.
+    Newlines are the lines and a blank line is a gap. A long line may still
+    wrap so the type stays readable. columns is a count from 1 to
+    MAX_COLUMNS, or "auto" to let the text pick.
     """
 
     font = FONT if font is None else font
     if columns is None:
-        return _poster(text, font, width, height, with_date, split_on_dot)
+        return _poster(text, font, width, height, with_date)
     return _columns(text, font, width, height, with_date, columns)
 
 
 def get_basic_404(reason, width: int = IMAGE_WIDTH, height: int = IMAGE_HEIGHT) -> PilImage:
     """A large mono 404, with reason in the corner tag.
 
-    reason None is the current time. Any other reason gets one line per sentence.
+    reason None is the current time. Any other reason is drawn as given,
+    with one tag line per newline.
     """
 
     if reason is None:
         reason = datetime.now().strftime(DATE_FORMAT_SHORT)
-    sentences = [part.strip() for part in str(reason).split(".")]
-    tag = ".\n".join(sentences).strip()
+    tag = str(reason).strip()
 
     def draw(fig: Figure) -> None:
         size = get_metrics(FONT_MONO, 1.0, IMAGE_DPI).size_for_width("404", 0.35 * width)
