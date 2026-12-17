@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 def clear():
     logger.info("Nightly reset")
-    displaying.init()
-    displaying.clear()
-    displaying.sleep()
+    with displaying.session():
+        displaying.init()
+        displaying.clear()
+        displaying.sleep()
