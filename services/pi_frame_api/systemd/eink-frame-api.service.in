@@ -1,0 +1,19 @@
+[Unit]
+Description=E-ink frame API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=${SERVICE_USER}
+WorkingDirectory=${ROOT_DIR}
+ExecStart=${ROOT_DIR}/env/bin/python -m eink_rpi_api --start --port ${PORT} --logging-config ./logging_config.yaml
+Restart=always
+RestartSec=10
+# Display refresh takes ~1-2 min; give it room before declaring a stop failed
+TimeoutStopSec=180
+# Keep runaway memory from taking down the whole Pi (sshd, wifi)
+MemoryMax=300M
+OOMPolicy=stop
+
+[Install]
+WantedBy=multi-user.target
