@@ -39,7 +39,7 @@ Docs UI: `/docs`.
 | GET `/groups/{id}/schedule?count=10` | upcoming run times (unix ints) |
 | GET/POST `/groups/{id}/frames` | list; POST body `{"id":"<frame uuid>"}` assigns |
 | DELETE `/groups/{id}/frames/{frame_id}` | unassign frame |
-| POST `/groups/{id}/refresh` | push to frames; returns `[{id,status_code}]` |
+| POST `/groups/{id}/refresh` | push to frames; returns `[{id,status_code}]` when done. **Do not retry while in progress.** |
 | POST `/groups/{id}/prompts` / `/prompts/rotate` | select / rotate prompts for group |
 | GET `/frames/?filter=pull\|push` | `{frames,count}`; push frames are reached via `endpoint` |
 | POST `/frames/` | body `{type?, model, mac or endpoint, group_id}` |
@@ -51,7 +51,7 @@ Docs UI: `/docs`.
 | GET/DELETE `/prompts/{id}` | id is a sha256 hex string, not uuid |
 | GET `/prompts/{id}/images` | images of a prompt |
 | GET/POST `/images/` | list `{images,count}`; POST multipart `files=@x.png` with `?prompt=<prompt id>` |
-| GET/DELETE `/images/{id}` | |
+| GET/DELETE `/images/{id}` | image record has `prompt` (the prompt sha256 id), not `prompt_id` |
 | GET `/images/{id}/display.png?use_dithering=true` | PNG render |
 | GET `/displays/status.png`, `/displays/404.png` | placeholder PNGs |
 
@@ -60,6 +60,8 @@ Enums: frame `type`: `pull|push`. `display_model`/`model`: `WaveShare7BlackWhite
 ## Push frames (device API)
 
 `endpoint` on a push frame is `host:port`. Base URL is `http://` plus that value. Example: `192.168.1.111:8080` → `http://192.168.1.111:8080`. Pull frames have `mac` and a null `endpoint`; push frames have a null `mac`.
+
+**Physical update latency:** E-ink panels take real time to refresh. Black/white ~5–10s, red ~15–20s, **full-color ~20–40s**. The `POST /groups/{id}/refresh` call blocks until the frame finishes updating. Do **not** retry, cancel, or send another command during this window — it can interrupt the display and leave the panel in a bad state. Use a long curl timeout (e.g. `--max-time 120`) so the connection outlives the panel update.
 
 List registered frames, then check one is up. `display_type` is a `model` enum. Device docs: `GET /openapi.json` on the frame.
 
@@ -112,6 +114,10 @@ get /groups/$GID/schedule | jq '.schedule_frame[:3]|map(todate)'
 post /prompts/ '{"prompt":"...","image_model":"SD3","display_model":"WaveShare13BlackWhite960x680"}'
 curl -sS -X POST "$B/images/?prompt=$PID" -F files=@pic.png
 curl -sS $B/images/$IID/display.png -o out.png   # binary PNG: write to file
+# check which prompts have images (images[].prompt is the prompt sha256 id)
+B=http://homeassistant.local:8090
+G=$(curl -sS "$B/prompts/?limit=1000" | jq '[.prompts[] | {id:.id, display_model:.display_model}]')
+curl -sS "$B/images/?limit=1000" | jq --argjson g "$G" '.images[] | .prompt as $pid | ($g[] | select(.id==$pid).display_model) as $m | $m' -r | sort | uniq -c | sort -rn
 ```
 
 ## Notes
