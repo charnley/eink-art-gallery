@@ -87,6 +87,10 @@ curl -sS http://192.168.1.111:8080/status
 | `use_columns` | `false` | `false`: centered poster. `true`: left-aligned column view. No column-count field; `true` picks 1–3 columns and fills the first column first. |
 | `include_date` | `true` | Date badge. Send `false` to omit it. |
 
+**Text sizing:** The frame auto-sizes text to fit the panel. Shorter lines = larger font. Splitting a long phrase across multiple lines produces bigger, prettier characters. For example `"Milk\nEggs\nBread"` is large, while `"Milk Eggs Bread"` is small.
+
+**Timestamps:** Use `include_date: false` when the text looks like a sign (hotel name, business hours, a welcome message). Timestamps make sense for transient, time-relevant notes (shopping lists, to-dos, reminders) but look wrong on signage.
+
 A list is one item per line with `use_columns: true`. If the user pastes markdown, send plain lines: strip task markers (`- [ ]`, `- [x]`), bullets (`-`, `*`, `+`), and numbers (`1.`). Keep their wording. A blank line between markdown items is spacing, not a gap; keep a blank line only when they want one shown. Confirm the endpoint (see Safety), then:
 
 ```bash
