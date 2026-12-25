@@ -61,7 +61,7 @@ Enums: frame `type`: `pull|push`. `display_model`/`model`: `WaveShare7BlackWhite
 
 `endpoint` on a push frame is `host:port`. Base URL is `http://` plus that value. Example: `192.168.1.111:8080` → `http://192.168.1.111:8080`. Pull frames have `mac` and a null `endpoint`; push frames have a null `mac`.
 
-**Physical update latency:** E-ink panels take real time to refresh. Black/white ~5–10s, red ~15–20s, **full-color ~20–40s**. The `POST /groups/{id}/refresh` call blocks until the frame finishes updating. Do **not** retry, cancel, or send another command during this window — it can interrupt the display and leave the panel in a bad state. Use a long curl timeout (e.g. `--max-time 120`) so the connection outlives the panel update.
+**Physical update latency:** E-ink panels take real time to refresh. Black/white ~5–10s, red ~15–20s, **full-color ~20–40s**. Any call that physically updates the panel blocks until the refresh finishes — this includes `POST /groups/{id}/refresh` on the coordinator, **and** direct `POST /display/text`, `POST /display/image`, and `POST /display/clear` on a push frame. Do **not** retry, cancel, or send another command during this window — it can interrupt the display and leave the panel in a bad state. **Always use a long curl timeout** (e.g. `--max-time 120`) so the HTTP connection outlives the panel update.
 
 List registered frames, then check one is up. `display_type` is a `model` enum. Device docs: `GET /openapi.json` on the frame.
 

@@ -16,6 +16,15 @@ pre-commit-all:
 
 format: pre-commit-all
 
+# skills
+
+install-skill:
+	mkdir -p ~/.agents/skills
+	for skill in ${ROOT_DIR}/skills/*/; do \
+		name=$$(basename "$${skill}"); \
+		ln -s "${ROOT_DIR}/skills/$${name}" ~/.agents/skills/$${name}; \
+	done
+
 # start
 
 start-art-jupyter:
