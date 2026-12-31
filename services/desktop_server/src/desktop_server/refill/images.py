@@ -1,10 +1,19 @@
 import logging
 from collections import defaultdict
 
+from desktop_server import cli_utils
 from desktop_server.art_generator import get_model_spec, unload_pipeline
 from desktop_server.canvas_client import get_prompts_missing_images, upload_images
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    SpinnerColumn,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+)
 from shared_constants import ImageModel, WaveshareDisplay
-from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
 
@@ -65,31 +74,43 @@ def refill_images(
         pipe = spec.load()
 
         try:
-            for prompt in tqdm(
-                model_prompts, desc=f"Refilling [{image_model.value}]", unit="prompt"
-            ):
-                prompt_text = prompt["prompt"]
-                prompt_id = prompt["id"]
-                n_images = prompt["count_frames"] - prompt["count_images"]
-                display_model = WaveshareDisplay(prompt["display_model"])
-
-                if n_images <= 0:
-                    continue
-
-                width = display_model.width
-                height = display_model.height
-
-                logger.info(
-                    f"[{image_model.value}] Generating {n_images} '{display_model}' "
-                    f"image(s) for '{prompt_id[:10]}'..."
+            with Progress(
+                SpinnerColumn(),
+                TextColumn("[progress.description]{task.description}"),
+                BarColumn(),
+                MofNCompleteColumn(),
+                TimeElapsedColumn(),
+                TimeRemainingColumn(),
+                console=cli_utils.get_console(),
+            ) as progress:
+                task_id = progress.add_task(
+                    f"Refilling [{image_model.value}]", total=len(model_prompts)
                 )
+                for prompt in model_prompts:
+                    prompt_text = prompt["prompt"]
+                    prompt_id = prompt["id"]
+                    n_images = prompt["count_frames"] - prompt["count_images"]
+                    display_model = WaveshareDisplay(prompt["display_model"])
 
-                images = [
-                    spec.generate(pipe, prompt_text, width=width, height=height)
-                    for _ in range(n_images)
-                ]
+                    if n_images <= 0:
+                        progress.advance(task_id)
+                        continue
 
-                upload_images(server_url, prompt_id, images)
+                    width = display_model.width
+                    height = display_model.height
+
+                    logger.info(
+                        f"[{image_model.value}] Generating {n_images} '{display_model}' "
+                        f"image(s) for '{prompt_id[:10]}'..."
+                    )
+
+                    images = [
+                        spec.generate(pipe, prompt_text, width=width, height=height)
+                        for _ in range(n_images)
+                    ]
+
+                    upload_images(server_url, prompt_id, images)
+                    progress.advance(task_id)
         finally:
             logger.info(f"Unloading model '{image_model.value}' from GPU...")
             unload_pipeline(pipe, spec.load)
