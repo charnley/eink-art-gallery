@@ -3,7 +3,12 @@ from datetime import timedelta
 from pathlib import Path
 
 from desktop_server import cli_utils
-from desktop_server.generate_prompts import DEFAULT_MODEL
+from desktop_server.generate_prompts import (
+    DEFAULT_DRAFT_MODEL_PATH,
+    DEFAULT_MODEL,
+    DEFAULT_MODEL_PATH,
+    LLAMA_BASE_URL,
+)
 from desktop_server.refill.images import refill_images
 from desktop_server.refill.prompts import refill_prompts
 from desktop_server.refill.time_utils import parse_time_period
@@ -42,14 +47,32 @@ def _add_prompts_arguments(parser: argparse.ArgumentParser) -> None:
         "--model",
         type=str,
         default=DEFAULT_MODEL,
-        help=f"Ollama model to use (default: {DEFAULT_MODEL})",
+        help=f"llama.cpp model ID to use (default: {DEFAULT_MODEL})",
+    )
+    parser.add_argument(
+        "--model-path",
+        type=Path,
+        default=DEFAULT_MODEL_PATH,
+        help=f"Path to GGUF model file (default: {DEFAULT_MODEL_PATH})",
+    )
+    parser.add_argument(
+        "--draft-model-path",
+        type=Path,
+        default=DEFAULT_DRAFT_MODEL_PATH,
+        help=f"Path to optional MTP draft GGUF model file (default: {DEFAULT_DRAFT_MODEL_PATH})",
+    )
+    parser.add_argument(
+        "--llama-url",
+        type=str,
+        default=LLAMA_BASE_URL,
+        help=f"llama.cpp server base URL (default: {LLAMA_BASE_URL})",
     )
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Refill the canvas coordinator: generate prompts from a theme via Ollama, "
+            "Refill the canvas coordinator: generate prompts from a theme via llama.cpp, "
             "generate images for prompts missing them."
         )
     )
@@ -104,6 +127,9 @@ def main(args=None):
             task_template=args.task_prompt.read_text(),
             model=args.model,
             time_period=time_period,
+            model_path=args.model_path,
+            draft_model_path=args.draft_model_path,
+            llama_url=args.llama_url,
         )
 
     if args.command in ("images", "all"):

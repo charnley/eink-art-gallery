@@ -3,9 +3,9 @@
 
 ## Setup
 
-Setup Olama for prompt generation
+Download Qwen4 GGUF model for prompt generation (requires `llama` in `~/.local/bin/llama` or `PATH`)
 
-    make olama
+    make download-qwen4
 
 Setup Python env
 

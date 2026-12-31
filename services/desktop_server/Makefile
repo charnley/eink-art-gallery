@@ -24,12 +24,18 @@ login:
 	@# https://huggingface.co/settings/tokens/new?tokenType=read
 	${python} -c "from huggingface_hub import login; login()"
 
-install-ollama:
-	mkdir -p ${HOME}/opt/
-	mkdir -p ${HOME}/opt/ollama/
-	curl -L https://ollama.com/download/ollama-linux-amd64.tgz -o ${HOME}/opt/ollama/ollama-linux-amd64.tgz
-	cd ${HOME}/opt/ollama/ && tar -xzf ollama-linux-amd64.tgz
-	ln -s ${HOME}/opt/ollama/ollama ${HOME}/bin/ollama
+# Download Qwen4-35B-A3B GGUF + MTP draft head sequentially with rate limit
+# (avoid parallel downloads via `llama download` / `llama serve -hf` which can saturate SSD)
+download-qwen4:
+	mkdir -p ${model_dir}/llama/UD-IQ4_XS ${model_dir}/llama/MTP
+	B=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main; \
+	for f in \
+		UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
+		UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf \
+		MTP/mtp-Qwen4-35B-A3B-Q4_K.gguf; do \
+		until curl -L --fail -C - --limit-rate 20M --retry 5 -o "${model_dir}/llama/$$f" "$$B/$$f"; do sleep 10; done; \
+		sync; sleep 5; \
+	done
 
 ## Python
 

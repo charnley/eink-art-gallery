@@ -1,5 +1,6 @@
 import logging
 from datetime import timedelta
+from pathlib import Path
 
 from desktop_server.canvas_client import (
     color_range_from_display,
@@ -9,8 +10,9 @@ from desktop_server.canvas_client import (
 )
 from desktop_server.generate_prompts import (
     DEFAULT_MODEL,
+    LLAMA_BASE_URL,
     generate_prompts_for_themes,
-    ollama_session,
+    llama_session,
 )
 
 logger = logging.getLogger(__name__)
@@ -43,8 +45,11 @@ def refill_prompts(
     task_template: str,
     model: str = DEFAULT_MODEL,
     time_period: timedelta | None = None,
+    model_path: Path | None = None,
+    draft_model_path: Path | None = None,
+    llama_url: str = LLAMA_BASE_URL,
 ) -> None:
-    """Generate prompts from a theme via Ollama, one batch per display model
+    """Generate prompts from a theme via llama.cpp, one batch per display model
     registered on the canvas coordinator, and post them back."""
 
     counts = _resolve_counts(canvas_server_url, count, time_period)
@@ -58,7 +63,12 @@ def refill_prompts(
     if time_period:
         logger.info(f"Time period: {time_period} using {model}")
 
-    with ollama_session(model):
+    with llama_session(
+        model=model,
+        model_path=model_path,
+        draft_model_path=draft_model_path,
+        base_url=llama_url,
+    ):
         for display_model in display_models:
             n = counts[display_model]
             color_range = color_range_from_display(display_model)
@@ -76,6 +86,7 @@ def refill_prompts(
                 system_prompt=system_prompt,
                 task_template=task_template,
                 model=model,
+                base_url=llama_url,
             )
 
             post_prompts(
