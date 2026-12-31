@@ -4,6 +4,7 @@ GIT_ROOT:=$(shell git rev-parse --show-toplevel)
 package=desktop_server
 env=env
 python=${env}/bin/python
+hf_home:=$(or ${HF_HOME},${HOME}/.cache/huggingface)
 refill_server=
 push_server=
 token=
@@ -27,13 +28,13 @@ login:
 # Download Qwen4-35B-A3B GGUF + MTP draft head sequentially with rate limit
 # (avoid parallel downloads via `llama download` / `llama serve -hf` which can saturate SSD)
 download-qwen4:
-	mkdir -p ${model_dir}/llama/UD-IQ4_XS ${model_dir}/llama/MTP
+	mkdir -p ${hf_home}/llama/UD-IQ4_XS ${hf_home}/llama/MTP
 	B=https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main; \
 	for f in \
 		UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf \
 		UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf \
 		MTP/mtp-Qwen4-35B-A3B-Q4_K.gguf; do \
-		until curl -L --fail -C - --limit-rate 20M --retry 5 -o "${model_dir}/llama/$$f" "$$B/$$f"; do sleep 10; done; \
+		until curl -L --fail -C - --limit-rate 20M --retry 5 -o "${hf_home}/llama/$$f" "$$B/$$f"; do sleep 10; done; \
 		sync; sleep 5; \
 	done
 

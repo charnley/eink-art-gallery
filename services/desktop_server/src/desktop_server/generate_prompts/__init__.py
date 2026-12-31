@@ -12,8 +12,8 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-_REPO_ROOT = Path(__file__).resolve().parents[5]
-_DEFAULT_LLAMA_MODELS_DIR = _REPO_ROOT / "models" / "llama"
+_HF_HOME = Path(os.environ.get("HF_HOME", str(Path.home() / ".cache" / "huggingface")))
+_DEFAULT_LLAMA_MODELS_DIR = _HF_HOME / "llama"
 
 DEFAULT_MODEL = "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002"
 LLAMA_BASE_URL = os.environ.get("LLAMA_BASE_URL", "http://127.0.0.1:9931")
