@@ -4,9 +4,12 @@ from pathlib import Path
 from desktop_server import cli_utils
 from desktop_server.canvas_client import color_range_from_display, post_prompts
 from desktop_server.generate_prompts import (
+    DEFAULT_DRAFT_MODEL_PATH,
     DEFAULT_MODEL,
+    DEFAULT_MODEL_PATH,
+    LLAMA_BASE_URL,
     generate_prompts_for_themes,
-    ollama_session,
+    llama_session,
 )
 from shared_constants import WaveshareDisplay
 
@@ -20,7 +23,7 @@ def main(args=None):
     cli_utils.setup_logging()
 
     parser = argparse.ArgumentParser(
-        description="Generate image prompts from a theme using a local LLM via Ollama."
+        description="Generate image prompts from a theme using a local LLM via llama.cpp."
     )
     parser.add_argument(
         "--theme", type=str, required=True, help="Theme or style string to generate prompts for"
@@ -44,7 +47,25 @@ def main(args=None):
         "--model",
         type=str,
         default=DEFAULT_MODEL,
-        help=f"Ollama model to use (default: {DEFAULT_MODEL})",
+        help=f"llama.cpp model ID to use (default: {DEFAULT_MODEL})",
+    )
+    parser.add_argument(
+        "--model-path",
+        type=Path,
+        default=DEFAULT_MODEL_PATH,
+        help=f"Path to GGUF model file (default: {DEFAULT_MODEL_PATH})",
+    )
+    parser.add_argument(
+        "--draft-model-path",
+        type=Path,
+        default=DEFAULT_DRAFT_MODEL_PATH,
+        help=f"Path to optional MTP draft GGUF model file (default: {DEFAULT_DRAFT_MODEL_PATH})",
+    )
+    parser.add_argument(
+        "--llama-url",
+        type=str,
+        default=LLAMA_BASE_URL,
+        help=f"llama.cpp server base URL (default: {LLAMA_BASE_URL})",
     )
 
     # Output options — at least one required
@@ -86,7 +107,12 @@ def main(args=None):
     logger.info(f"Display model: {args.display_model} -> color range: {color_range}")
     logger.info(f"Generating '{args.count}' prompts using '{args.model}'")
 
-    with ollama_session(args.model):
+    with llama_session(
+        model=args.model,
+        model_path=args.model_path,
+        draft_model_path=args.draft_model_path,
+        base_url=args.llama_url,
+    ):
         prompts = generate_prompts_for_themes(
             [args.theme],
             args.count,
@@ -94,6 +120,7 @@ def main(args=None):
             system_prompt=system_prompt,
             task_template=task_template,
             model=args.model,
+            base_url=args.llama_url,
         )
 
     logger.info(f"Generated {len(prompts)} prompts total")

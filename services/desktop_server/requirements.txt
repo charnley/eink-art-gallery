@@ -1,6 +1,6 @@
 fastapi
 fastapi_utilities
-ollama>=0.5.0
+requests
 httpx
 ipywidgets
 jinja2
