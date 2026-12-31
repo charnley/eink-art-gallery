@@ -4,10 +4,10 @@ GIT_ROOT:=$(shell git rev-parse --show-toplevel)
 package=desktop_server
 env=env
 python=${env}/bin/python
-model_dir=${GIT_ROOT}/models
 refill_server=
 push_server=
 token=
+image_model=
 
 all: ${env}
 
@@ -46,49 +46,48 @@ start:
 refill-prompts:
 	test ! -z "${refill_server}"
 	test ! -z "${theme}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	prompts \
 	--theme "${theme}" \
 	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
-	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt
+	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
+	$(if ${image_model},--image-model ${image_model},)
 
 refill-images:
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
-	images
+	images \
+	$(if ${image_model},--image-model ${image_model},)
 
 refill-all:
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	all \
 	--count 20 \
 	--theme "" \
 	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
-	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt
+	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
+	$(if ${image_model},--image-model ${image_model},)
 
 refill-all-theme:
 	@# TODO This could be calculated from #frames per-cron-schedule
 	test ! -z "${refill_server}"
 	test ! -z "${theme}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	all \
 	--count 20 \
 	--theme "${theme}" \
 	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
-	--task-prompt ${GIT_ROOT}/assets/prompt_task_theme.txt
+	--task-prompt ${GIT_ROOT}/assets/prompt_task_theme.txt \
+	$(if ${image_model},--image-model ${image_model},)
 
 start-api:
 	test ! -z "${push_server}"
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.api --start --port 8080
 
 fill-default-themes:
@@ -96,7 +95,6 @@ fill-default-themes:
 	@# WaveShare13BlackRedWhite960x680
 	@# WaveShare13FullColor1600x1200
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.themes \
 	--canvas-server-url ${refill_server} \
 	--prompts \
@@ -107,5 +105,4 @@ fill-default-themes:
 ## Development
 
 start-jupyter:
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m jupyterlab

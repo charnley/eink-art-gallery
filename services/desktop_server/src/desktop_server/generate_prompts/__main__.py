@@ -11,7 +11,7 @@ from desktop_server.generate_prompts import (
     generate_prompts_for_themes,
     llama_session,
 )
-from shared_constants import WaveshareDisplay
+from shared_constants import DEFAULT_IMAGE_MODEL, ImageModel, WaveshareDisplay
 
 logger = logging.getLogger(__name__)
 
@@ -74,9 +74,10 @@ def main(args=None):
     )
     parser.add_argument(
         "--image-model",
-        type=str,
-        help="Image model name (required with --canvas-server-url)",
-        default="SD3",
+        type=ImageModel,
+        choices=list(ImageModel),
+        help="Image model enum (required with --canvas-server-url)",
+        default=DEFAULT_IMAGE_MODEL,
     )
     parser.add_argument(
         "--display-model",

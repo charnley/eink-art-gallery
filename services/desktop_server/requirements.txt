@@ -29,6 +29,7 @@ uvicorn
 
 # diffusion
 accelerate
+bitsandbytes
 diffusers
 transformers
 huggingface_hub

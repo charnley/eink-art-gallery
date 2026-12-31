@@ -4,7 +4,13 @@ import requests
 from desktop_server import network_utils
 from PIL import Image
 from pydantic import BaseModel
-from shared_constants import FILE_UPLOAD_KEY, IMAGE_CONTENT_TYPE, WaveshareDisplay
+from shared_constants import (
+    DEFAULT_IMAGE_MODEL,
+    FILE_UPLOAD_KEY,
+    IMAGE_CONTENT_TYPE,
+    ImageModel,
+    WaveshareDisplay,
+)
 from shared_image_utils import image_to_bytes
 
 logger = logging.getLogger(__name__)
@@ -18,7 +24,7 @@ ENDPOINT_UPLOAD_IMAGES = "/images/"
 
 class PromptPayload(BaseModel):
     prompt: str
-    image_model: str
+    image_model: ImageModel
     display_model: WaveshareDisplay
 
 
@@ -88,7 +94,7 @@ def post_prompts(
     prompts: list[str],
     display_model: WaveshareDisplay,
     server_url: str,
-    image_model: str = "SD3",
+    image_model: ImageModel = DEFAULT_IMAGE_MODEL,
 ) -> None:
     logger.info(f"Uploading {len(prompts)} prompts to {server_url + ENDPOINT_CREATE_PROMPTS}")
 
