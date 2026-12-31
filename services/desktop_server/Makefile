@@ -8,6 +8,7 @@ model_dir=${GIT_ROOT}/models
 refill_server=
 push_server=
 token=
+image_model=
 
 all: ${env}
 
@@ -46,14 +47,16 @@ refill-prompts:
 	prompts \
 	--theme "${theme}" \
 	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
-	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt
+	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
+	$(if ${image_model},--image-model ${image_model},)
 
 refill-images:
 	test ! -z "${refill_server}"
 	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
-	images
+	images \
+	$(if ${image_model},--image-model ${image_model},)
 
 refill-all:
 	test ! -z "${refill_server}"
@@ -64,7 +67,8 @@ refill-all:
 	--count 20 \
 	--theme "" \
 	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
-	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt
+	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
+	$(if ${image_model},--image-model ${image_model},)
 
 refill-all-theme:
 	@# TODO This could be calculated from #frames per-cron-schedule
@@ -77,7 +81,8 @@ refill-all-theme:
 	--count 20 \
 	--theme "${theme}" \
 	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
-	--task-prompt ${GIT_ROOT}/assets/prompt_task_theme.txt
+	--task-prompt ${GIT_ROOT}/assets/prompt_task_theme.txt \
+	$(if ${image_model},--image-model ${image_model},)
 
 start-api:
 	test ! -z "${push_server}"

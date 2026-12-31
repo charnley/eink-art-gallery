@@ -1,14 +1,23 @@
+import gc
 import logging
+from dataclasses import dataclass
 from functools import cache
+from typing import Any, Callable
 
 import torch
+from diffusers import AutoPipelineForText2Image
+from diffusers import BitsAndBytesConfig as DiffusersBitsAndBytesConfig
 from diffusers import (
-    AutoPipelineForText2Image,
     DiffusionPipeline,
     FluxPipeline,
+    QwenImage21Pipeline,
+    QwenImage21Transformer2DModel,
     StableDiffusion3Pipeline,
 )
-from shared_constants import IMAGE_HEIGHT, IMAGE_WIDTH
+from PIL import Image
+from shared_constants import IMAGE_HEIGHT, IMAGE_WIDTH, ImageModel
+from transformers import BitsAndBytesConfig as TransformersBitsAndBytesConfig
+from transformers import Qwen3VLForConditionalGeneration
 
 logger = logging.getLogger(__name__)
 
@@ -94,3 +103,111 @@ def prompt_sd3(pipe, prompt, negative_prompt=NEGATIVE_PROMPT, width=960, height=
     image = image.resize((width, height))  # ensure right resolution
 
     return image
+
+
+@cache
+def load_qwen_image_21_turbo(
+    straight_to_gpu=True,
+    model_id="Qwen/Qwen-Image-2.1-Turbo",
+):
+    logger.info(f"Loading {model_id} (4-bit NF4 text encoder + 4-bit NF4 transformer)...")
+
+    device_map = {"": 0} if straight_to_gpu else "auto"
+
+    text_encoder = Qwen3VLForConditionalGeneration.from_pretrained(
+        model_id,
+        subfolder="text_encoder",
+        dtype=torch.bfloat16,
+        quantization_config=TransformersBitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        ),
+        device_map=device_map,
+        token=False,
+    )
+
+    transformer = QwenImage21Transformer2DModel.from_pretrained(
+        model_id,
+        subfolder="transformer",
+        dtype=torch.bfloat16,
+        quantization_config=DiffusersBitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
+        ),
+        device_map=device_map,
+        token=False,
+    )
+
+    pipe = QwenImage21Pipeline.from_pretrained(
+        model_id,
+        text_encoder=text_encoder,
+        transformer=transformer,
+        dtype=torch.bfloat16,
+        device_map="cuda" if straight_to_gpu else None,
+        token=False,
+    )
+
+    pipe.set_progress_bar_config(disable=True)
+
+    return pipe
+
+
+def prompt_qwen_image_21_turbo(
+    pipe,
+    prompt,
+    negative_prompt=NEGATIVE_PROMPT,
+    width=960,
+    height=680,
+    seed=None,
+):
+    logger.info("Generating picture from prompt using Qwen-Image-2.1-Turbo")
+
+    generator = torch.Generator("cpu").manual_seed(seed) if seed is not None else None
+
+    image = pipe(
+        prompt=prompt,
+        width=width,
+        height=height,
+        use_kv_cache=True,
+        generator=generator,
+    ).images[0]
+
+    if image.size != (width, height):
+        image = image.resize((width, height), Image.Resampling.LANCZOS)
+
+    return image
+
+
+@dataclass(frozen=True)
+class ImageModelSpec:
+    load: Callable[..., Any]
+    generate: Callable[..., Image.Image]
+
+
+MODEL_REGISTRY: dict[ImageModel, ImageModelSpec] = {
+    ImageModel.STABLE_DIFFUSION_3_5: ImageModelSpec(
+        load=load_sd3,
+        generate=prompt_sd3,
+    ),
+    ImageModel.QWEN_IMAGE_2_1_TURBO: ImageModelSpec(
+        load=load_qwen_image_21_turbo,
+        generate=prompt_qwen_image_21_turbo,
+    ),
+}
+
+
+def get_model_spec(image_model: ImageModel) -> ImageModelSpec:
+    if image_model not in MODEL_REGISTRY:
+        raise ValueError(f"Unsupported image model: {image_model}")
+    return MODEL_REGISTRY[image_model]
+
+
+def unload_pipeline(pipe: Any, load_func: Callable[..., Any] | None = None) -> None:
+    if load_func is not None and hasattr(load_func, "cache_clear"):
+        load_func.cache_clear()
+    del pipe
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()

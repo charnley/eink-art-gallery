@@ -7,6 +7,7 @@ from desktop_server.generate_prompts import DEFAULT_MODEL
 from desktop_server.refill.images import refill_images
 from desktop_server.refill.prompts import refill_prompts
 from desktop_server.refill.time_utils import parse_time_period
+from shared_constants import DEFAULT_IMAGE_MODEL, ImageModel
 
 
 def _add_prompts_arguments(parser: argparse.ArgumentParser) -> None:
@@ -44,6 +45,13 @@ def _add_prompts_arguments(parser: argparse.ArgumentParser) -> None:
         default=DEFAULT_MODEL,
         help=f"Ollama model to use (default: {DEFAULT_MODEL})",
     )
+    parser.add_argument(
+        "--image-model",
+        type=ImageModel,
+        choices=list(ImageModel),
+        default=DEFAULT_IMAGE_MODEL,
+        help=f"Image generation model enum to tag prompts with (default: {DEFAULT_IMAGE_MODEL.value})",
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -67,7 +75,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_prompts_arguments(prompts_parser)
 
-    subparsers.add_parser("images", help="Generate images for prompts missing them")
+    images_parser = subparsers.add_parser(
+        "images", help="Generate images for prompts missing them"
+    )
+    images_parser.add_argument(
+        "--image-model",
+        type=ImageModel,
+        choices=list(ImageModel),
+        nargs="+",
+        default=None,
+        help="Optional filter: only refill prompts for the given image model(s)",
+    )
 
     all_parser = subparsers.add_parser(
         "all", help="Refill prompts first, then generate missing images"
@@ -103,10 +121,13 @@ def main(args=None):
             system_prompt=args.system_prompt.read_text(),
             task_template=args.task_prompt.read_text(),
             model=args.model,
+            image_model=args.image_model,
             time_period=time_period,
         )
 
-    if args.command in ("images", "all"):
+    if args.command == "images":
+        refill_images(args.server_url, image_models=args.image_model)
+    elif args.command == "all":
         refill_images(args.server_url)
 
 

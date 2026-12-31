@@ -2,11 +2,12 @@ import logging
 
 from desktop_server import cli_utils, network_utils
 from desktop_server.art_generator import (
+    get_model_spec,
     load_flux_schnell,
-    load_sd3,
     prompt_flux_schnell,
-    prompt_sd3,
+    unload_pipeline,
 )
+from shared_constants import DEFAULT_IMAGE_MODEL, ImageModel
 from shared_image_utils.dithering import atkinson_dither, image_split_red_channel
 
 logger = logging.getLogger(__name__)
@@ -32,13 +33,13 @@ def push_picture(args):
         logger.info("Add some red")
         prompt = prompt.replace("bw", "bw and red")
 
-    if args.method == "SD3":
-        load_func = load_sd3
-        prompt_func = prompt_sd3
-
-    elif args.method == "FluxSchnell":
+    if args.method == "FluxSchnell":
         load_func = load_flux_schnell
         prompt_func = prompt_flux_schnell
+    else:
+        spec = get_model_spec(ImageModel(args.method))
+        load_func = spec.load
+        prompt_func = spec.generate
 
     assert load_func is not None
     assert prompt_func is not None
@@ -48,7 +49,7 @@ def push_picture(args):
     image = prompt_func(pipe, prompt)
 
     # Free GPU Mem
-    del pipe
+    unload_pipeline(pipe, load_func)
 
     # Dither
 
@@ -79,7 +80,12 @@ def main(args=None):
     parser = argparse.ArgumentParser()
 
     parser.add_argument("--prompt", type=str, default=None, nargs="+")
-    parser.add_argument("--method", type=str, default="SD3", choices=["SD3", "FluxSchnell"])
+    parser.add_argument(
+        "--method",
+        type=str,
+        default=DEFAULT_IMAGE_MODEL.value,
+        choices=[m.value for m in ImageModel] + ["SD3", "FluxSchnell"],
+    )
     parser.add_argument("--use-red", action="store_true", default=False)
     parser.add_argument("--url", type=str)
 

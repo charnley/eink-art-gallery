@@ -33,6 +33,23 @@ MIN_IMAGES_PER_PROMPT = 2
 FILE_UPLOAD_KEY = "files"
 
 
+class ImageModel(str, Enum):
+    STABLE_DIFFUSION_3_5 = "StableDiffusion3.5"
+    QWEN_IMAGE_2_1_TURBO = "QwenImage2.1Turbo"
+
+    @classmethod
+    def _missing_(cls, value: object) -> "ImageModel | None":
+        if isinstance(value, str) and value.upper() in ("SD3", "SD3.5", "STABLEDIFFUSION3.5"):
+            return cls.STABLE_DIFFUSION_3_5
+        return None
+
+    def __str__(self) -> str:
+        return self.value
+
+
+DEFAULT_IMAGE_MODEL = ImageModel.QWEN_IMAGE_2_1_TURBO
+
+
 class FrameType(str, Enum):
     PULL = "pull"
     PUSH = "push"

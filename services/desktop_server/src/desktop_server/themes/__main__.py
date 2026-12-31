@@ -4,14 +4,14 @@ from pathlib import Path
 from desktop_server import cli_utils
 from desktop_server.canvas_client import post_prompts
 from pydantic import BaseModel
-from shared_constants import WaveshareDisplay
+from shared_constants import ImageModel, WaveshareDisplay
 
 logger = logging.getLogger(__name__)
 
 
 class PromptInput(BaseModel):
     filename: Path
-    image_model: str
+    image_model: ImageModel
     display_model: WaveshareDisplay
 
 
@@ -39,7 +39,7 @@ def handlePromptInput(input):
     assert len(vars) == 3
 
     filename = Path(vars[0])
-    image_model = vars[1]
+    image_model = ImageModel(vars[1])
     display_model = WaveshareDisplay(vars[2])
 
     assert filename.is_file(), f"{filename} does not exist"

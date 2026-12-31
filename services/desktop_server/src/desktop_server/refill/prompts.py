@@ -12,6 +12,7 @@ from desktop_server.generate_prompts import (
     generate_prompts_for_themes,
     ollama_session,
 )
+from shared_constants import DEFAULT_IMAGE_MODEL, ImageModel
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +43,7 @@ def refill_prompts(
     system_prompt: str,
     task_template: str,
     model: str = DEFAULT_MODEL,
+    image_model: ImageModel = DEFAULT_IMAGE_MODEL,
     time_period: timedelta | None = None,
 ) -> None:
     """Generate prompts from a theme via Ollama, one batch per display model
@@ -54,7 +56,7 @@ def refill_prompts(
     for display_model in display_models:
         logger.info(f"  {display_model.value} -> {color_range_from_display(display_model)}")
 
-    logger.info(f"Theme: {theme}")
+    logger.info(f"Theme: {theme} | Image model: {image_model.value}")
     if time_period:
         logger.info(f"Time period: {time_period} using {model}")
 
@@ -82,6 +84,7 @@ def refill_prompts(
                 prompts,
                 display_model=display_model,
                 server_url=canvas_server_url,
+                image_model=image_model,
             )
 
     logger.info("Done")
