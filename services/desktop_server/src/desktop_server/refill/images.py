@@ -4,6 +4,7 @@ from collections import defaultdict
 from desktop_server.art_generator import get_model_spec, unload_pipeline
 from desktop_server.canvas_client import get_prompts_missing_images, upload_images
 from shared_constants import ImageModel, WaveshareDisplay
+from tqdm import tqdm
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,9 @@ def refill_images(
         pipe = spec.load()
 
         try:
-            for prompt in model_prompts:
+            for prompt in tqdm(
+                model_prompts, desc=f"Refilling [{image_model.value}]", unit="prompt"
+            ):
                 prompt_text = prompt["prompt"]
                 prompt_id = prompt["id"]
                 n_images = prompt["count_frames"] - prompt["count_images"]

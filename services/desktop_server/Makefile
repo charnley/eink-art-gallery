@@ -4,7 +4,6 @@ GIT_ROOT:=$(shell git rev-parse --show-toplevel)
 package=desktop_server
 env=env
 python=${env}/bin/python
-model_dir=${GIT_ROOT}/models
 refill_server=
 push_server=
 token=
@@ -41,7 +40,6 @@ start:
 refill-prompts:
 	test ! -z "${refill_server}"
 	test ! -z "${theme}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	prompts \
@@ -52,7 +50,6 @@ refill-prompts:
 
 refill-images:
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	images \
@@ -60,7 +57,6 @@ refill-images:
 
 refill-all:
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	all \
@@ -74,7 +70,6 @@ refill-all-theme:
 	@# TODO This could be calculated from #frames per-cron-schedule
 	test ! -z "${refill_server}"
 	test ! -z "${theme}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	all \
@@ -87,7 +82,6 @@ refill-all-theme:
 start-api:
 	test ! -z "${push_server}"
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.api --start --port 8080
 
 fill-default-themes:
@@ -95,7 +89,6 @@ fill-default-themes:
 	@# WaveShare13BlackRedWhite960x680
 	@# WaveShare13FullColor1600x1200
 	test ! -z "${refill_server}"
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m ${package}.themes \
 	--canvas-server-url ${refill_server} \
 	--prompts \
@@ -106,5 +99,4 @@ fill-default-themes:
 ## Development
 
 start-jupyter:
-	HF_HOME=${GIT_ROOT}/models \
 	${python} -m jupyterlab

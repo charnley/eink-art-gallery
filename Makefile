@@ -19,7 +19,7 @@ format: pre-commit-all
 # start
 
 start-art-jupyter:
-	HF_HOME=${ROOT_DIR}/models cd ./services/desktop_server/ && make start-jupyter
+	cd ./services/desktop_server/ && make start-jupyter
 
 start-art-service:
 	test -z "${refill_server}"

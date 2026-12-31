@@ -166,10 +166,13 @@ def prompt_qwen_image_21_turbo(
 
     generator = torch.Generator("cpu").manual_seed(seed) if seed is not None else None
 
+    gen_width = (width // 32) * 32
+    gen_height = (height // 32) * 32
+
     image = pipe(
         prompt=prompt,
-        width=width,
-        height=height,
+        width=gen_width,
+        height=gen_height,
         use_kv_cache=True,
         generator=generator,
     ).images[0]
