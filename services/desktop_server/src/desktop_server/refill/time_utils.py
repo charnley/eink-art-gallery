@@ -41,7 +41,9 @@ def count_cron_occurrences(cron_str: str, period: timedelta, start: datetime | N
     trigger = CronTrigger.from_crontab(cron_str)
 
     if start is None:
-        start = datetime.now()
+        start = datetime.now(tz=trigger.timezone)
+    elif start.tzinfo is None:
+        start = start.replace(tzinfo=trigger.timezone)
     end = start + period
 
     count = 0
