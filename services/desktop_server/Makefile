@@ -9,6 +9,7 @@ refill_server=
 push_server=
 token=
 image_model=
+system_prompt=
 
 all: ${env}
 
@@ -38,6 +39,17 @@ download-qwen4:
 		sync; sleep 5; \
 	done
 
+# Download krea/Krea-2-Turbo sequentially with rate limit (skips duplicate turbo.safetensors)
+download-krea2:
+	mkdir -p ${hf_home}/krea-2-turbo
+	TOKEN=$$(cat ${hf_home}/token); \
+	BASE=https://huggingface.co/krea/Krea-2-Turbo/resolve/main; \
+	${python} -c 'from huggingface_hub import HfApi; [print(f) for f in HfApi().list_repo_files("krea/Krea-2-Turbo") if not f.startswith(".git") and f != "turbo.safetensors"]' | while IFS= read -r f; do \
+		mkdir -p "${hf_home}/krea-2-turbo/$$(dirname "$$f")"; \
+		until curl -sS -L --fail -C - --limit-rate 20M --retry 5 -H "Authorization: Bearer $$TOKEN" -o "${hf_home}/krea-2-turbo/$$f" "$$BASE/$$f"; do sleep 10; done; \
+		sync; sleep 3; \
+	done
+
 ## Python
 
 start:
@@ -51,7 +63,7 @@ refill-prompts:
 	--server-url ${refill_server} \
 	prompts \
 	--theme "${theme}" \
-	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
+	$(if ${system_prompt},--system-prompt ${system_prompt},) \
 	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
 	$(if ${image_model},--image-model ${image_model},)
 
@@ -69,7 +81,7 @@ refill-all:
 	all \
 	--count 20 \
 	--theme "" \
-	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
+	$(if ${system_prompt},--system-prompt ${system_prompt},) \
 	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
 	$(if ${image_model},--image-model ${image_model},)
 
@@ -82,7 +94,7 @@ refill-all-theme:
 	all \
 	--count 20 \
 	--theme "${theme}" \
-	--system-prompt ${GIT_ROOT}/assets/prompt_system.txt \
+	$(if ${system_prompt},--system-prompt ${system_prompt},) \
 	--task-prompt ${GIT_ROOT}/assets/prompt_task_theme.txt \
 	$(if ${image_model},--image-model ${image_model},)
 

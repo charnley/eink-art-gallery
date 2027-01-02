@@ -8,6 +8,7 @@ from desktop_server.generate_prompts import (
     DEFAULT_MODEL,
     DEFAULT_MODEL_PATH,
     LLAMA_BASE_URL,
+    default_system_prompt_path,
 )
 from desktop_server.refill.images import refill_images
 from desktop_server.refill.prompts import refill_prompts
@@ -35,8 +36,8 @@ def _add_prompts_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--system-prompt",
         type=Path,
-        required=True,
-        help="System prompt file (e.g. assets/prompt_system.txt)",
+        default=None,
+        help="System prompt file (defaults to assets/prompt_system_<model>.txt for --image-model)",
     )
     parser.add_argument(
         "--task-prompt",
@@ -126,7 +127,8 @@ def main(args=None):
     args = parser.parse_args(args)
 
     if args.command in ("prompts", "all"):
-        assert args.system_prompt.is_file(), f"System prompt file not found: {args.system_prompt}"
+        system_prompt_path = args.system_prompt or default_system_prompt_path(args.image_model)
+        assert system_prompt_path.is_file(), f"System prompt file not found: {system_prompt_path}"
         assert args.task_prompt.is_file(), f"Task prompt file not found: {args.task_prompt}"
 
         count: int | None = args.count
@@ -141,7 +143,7 @@ def main(args=None):
             theme=args.theme,
             count=count,
             canvas_server_url=args.server_url,
-            system_prompt=args.system_prompt.read_text(),
+            system_prompt=system_prompt_path.read_text(),
             task_template=args.task_prompt.read_text(),
             model=args.model,
             image_model=args.image_model,

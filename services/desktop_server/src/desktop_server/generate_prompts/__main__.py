@@ -8,6 +8,7 @@ from desktop_server.generate_prompts import (
     DEFAULT_MODEL,
     DEFAULT_MODEL_PATH,
     LLAMA_BASE_URL,
+    default_system_prompt_path,
     generate_prompts_for_themes,
     llama_session,
 )
@@ -31,8 +32,8 @@ def main(args=None):
     parser.add_argument(
         "--system-prompt",
         type=Path,
-        required=True,
-        help="System prompt file (e.g. assets/prompt_system.txt)",
+        default=None,
+        help="System prompt file (defaults to assets/prompt_system_<model>.txt for --image-model)",
     )
     parser.add_argument(
         "--task-prompt",
@@ -99,7 +100,10 @@ def main(args=None):
         assert args.display_model, "--display-model is required when using --canvas-server-url"
         assert args.image_model, "--image-model is required when using --canvas-server-url"
 
-    system_prompt = args.system_prompt.read_text()
+    system_prompt_path = args.system_prompt or default_system_prompt_path(args.image_model)
+    assert system_prompt_path.is_file(), f"System prompt file not found: {system_prompt_path}"
+    logger.info(f"Using system prompt: {system_prompt_path}")
+    system_prompt = system_prompt_path.read_text()
     task_template = args.task_prompt.read_text()
 
     color_range = color_range_from_display(args.display_model) if args.display_model else "BW"

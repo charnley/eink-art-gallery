@@ -104,10 +104,9 @@ def refill_images(
                         f"image(s) for '{prompt_id[:10]}'..."
                     )
 
-                    images = [
-                        spec.generate(pipe, prompt_text, width=width, height=height)
-                        for _ in range(n_images)
-                    ]
+                    images = spec.generate_many(
+                        pipe, prompt_text, n_images, width=width, height=height
+                    )
 
                     upload_images(server_url, prompt_id, images)
                     progress.advance(task_id)

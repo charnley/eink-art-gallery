@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import requests
+from shared_constants import ImageModel
 
 logger = logging.getLogger(__name__)
 
@@ -213,6 +214,20 @@ def llama_session(
         stop_llama(proc, llama_bin=llama_bin)
 
 
+def _clean_prompt_lines(raw: str) -> list[str]:
+    """Parse one-per-line LLM output, dropping blank lines and short preamble headers."""
+    prompts: list[str] = []
+    for line in raw.splitlines():
+        line = re.sub(r"^\s*(?:\d+[.)]|[-*•])\s+", "", line).strip()
+        if not line:
+            continue
+        if line.endswith(":") or len(line.split()) < 5:
+            logger.debug(f"Skipping non-prompt header line: {line!r}")
+            continue
+        prompts.append(line)
+    return prompts
+
+
 def generate_prompts_for_theme(
     theme: str,
     count: int,
@@ -248,7 +263,7 @@ def generate_prompts_for_theme(
 
     raw = message.get("content") or ""
     raw = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL)
-    prompts = [line.strip() for line in raw.splitlines() if line.strip()]
+    prompts = _clean_prompt_lines(raw)
 
     logger.info(f"Got {len(prompts)} prompts for theme: {theme!r}")
 
@@ -281,3 +296,11 @@ def generate_prompts_for_themes(
         all_prompts.extend(prompts)
 
     return all_prompts
+
+
+ASSETS_DIR = Path(__file__).resolve().parents[5] / "assets"
+
+
+def default_system_prompt_path(image_model: ImageModel) -> Path:
+    """Return the default assets/prompt_system_*.txt file for a given ImageModel."""
+    return ASSETS_DIR / image_model.prompt_system_filename
