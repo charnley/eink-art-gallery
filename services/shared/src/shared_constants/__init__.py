@@ -33,21 +33,40 @@ MIN_IMAGES_PER_PROMPT = 2
 FILE_UPLOAD_KEY = "files"
 
 
+PROMPT_SYSTEM_FILES: dict[str, str] = {
+    "StableDiffusion3.5": "prompt_system_sd3.txt",
+    "QwenImage2.1Turbo": "prompt_system_qwen.txt",
+    "Krea2Turbo": "prompt_system_krea2.txt",
+}
+
+
 class ImageModel(str, Enum):
     STABLE_DIFFUSION_3_5 = "StableDiffusion3.5"
     QWEN_IMAGE_2_1_TURBO = "QwenImage2.1Turbo"
+    KREA_2_TURBO = "Krea2Turbo"
 
     @classmethod
     def _missing_(cls, value: object) -> "ImageModel | None":
-        if isinstance(value, str) and value.upper() in ("SD3", "SD3.5", "STABLEDIFFUSION3.5"):
+        if not isinstance(value, str):
+            return None
+        normalized = value.strip().upper()
+        if normalized in ("SD3", "SD3.5", "STABLEDIFFUSION3.5"):
             return cls.STABLE_DIFFUSION_3_5
+        if normalized in ("QWEN", "QWEN2.1", "QWENIMAGE2.1TURBO"):
+            return cls.QWEN_IMAGE_2_1_TURBO
+        if normalized in ("KREA", "KREA2", "KREA-2", "KREA2TURBO", "KREA-2-TURBO"):
+            return cls.KREA_2_TURBO
         return None
+
+    @property
+    def prompt_system_filename(self) -> str:
+        return PROMPT_SYSTEM_FILES[self.value]
 
     def __str__(self) -> str:
         return self.value
 
 
-DEFAULT_IMAGE_MODEL = ImageModel.QWEN_IMAGE_2_1_TURBO
+DEFAULT_IMAGE_MODEL = ImageModel.KREA_2_TURBO
 
 
 class FrameType(str, Enum):
