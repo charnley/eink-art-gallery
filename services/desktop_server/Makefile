@@ -10,6 +10,7 @@ push_server=
 token=
 image_model=
 system_prompt=
+refill_time=1 week
 
 all: ${env}
 
@@ -62,6 +63,7 @@ refill-prompts:
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	prompts \
+	--time "${refill_time}" \
 	--theme "${theme}" \
 	$(if ${system_prompt},--system-prompt ${system_prompt},) \
 	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
@@ -79,20 +81,19 @@ refill-all:
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	all \
-	--count 20 \
+	--time "${refill_time}" \
 	--theme "" \
 	$(if ${system_prompt},--system-prompt ${system_prompt},) \
 	--task-prompt ${GIT_ROOT}/assets/prompt_task.txt \
 	$(if ${image_model},--image-model ${image_model},)
 
 refill-all-theme:
-	@# TODO This could be calculated from #frames per-cron-schedule
 	test ! -z "${refill_server}"
 	test ! -z "${theme}"
 	${python} -m ${package}.refill \
 	--server-url ${refill_server} \
 	all \
-	--count 20 \
+	--time "${refill_time}" \
 	--theme "${theme}" \
 	$(if ${system_prompt},--system-prompt ${system_prompt},) \
 	--task-prompt ${GIT_ROOT}/assets/prompt_task_theme.txt \
