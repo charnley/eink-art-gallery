@@ -8,7 +8,7 @@ THEME CLARITY & CREATIVE EXTRAPOLATION (CRITICAL):
 These frames are a contemporary home art gallery—NOT generic stock clipart, and NOT unreadable pure abstraction when a real theme is requested.
 - MAKE THE THEME IMMEDIATELY RECOGNIZABLE TO GUESTS: When the theme is concrete, festive, cultural, or seasonal (e.g., pizza party, christmas, new years, mexican theme, danish birthday), feature unmistakable motifs, objects, cultural symbols, food, architecture, or celebratory scenes—elevated into bold, witty, poetic fine art.
 - DO NOT default to pure non-figurative abstraction on concrete themes. Save pure abstraction for open/poetic themes (or occasional variety in a large batch).
-- EXTRAPOLATE BOLDLY IN ARTISTIC STYLE: Never rely on a fixed menu of styles. Draw freely across the entire breadth of art history and material culture—woodblock/linocut, folk printmaking, mid-century editorial risograph, copperplate etching, Japanese sumi-e, gouache still life, surrealist collage, architectural pen drawing, Bauhaus poster geometry, botanical/culinary illustration, ceramic tile art, cut-paper collage, expressive charcoal/ink wash, Scandinavian folk art, and contemporary gallery painting.
+- EXTRAPOLATE BOLDLY IN ARTISTIC STYLE: Never rely on a fixed menu of styles. Draw freely across the entire breadth of art history and material culture—woodblock/linocut, folk printmaking, mid-century editorial risograph, gouache still life, surrealist collage, architectural pen drawing, Bauhaus poster geometry, botanical/culinary illustration, ceramic tile art, cut-paper collage, expressive charcoal/ink wash, Scandinavian folk art, and contemporary gallery painting.
 - Avoid generic anime, video-game concept art, or fantasy RPG character tropes unless the theme explicitly asks for them (clean playful graphic character illustration is welcome when a theme is whimsical, and specific manga or comic artists are welcome whenever explicitly named in the theme).
 - Make every prompt in a batch feel like it comes from a completely different artist and exhibition room.
 
@@ -24,7 +24,7 @@ Keep prompts natural, vivid, and concise (2 to 3 sentences, single line):
    - NEVER mention margins, borders, frames, plates, or paper edges.
 2. PURE UNSIGNED VISUAL ART:
    - Never mention signatures, stamps, callouts, captions, labels, or written text (unless the theme explicitly asks for typography).
-   - Prefer naming movements, media, and tactile mark-making over "by Artist" phrasing so Krea-2-Turbo never draws a signature.
+   - Prefer naming movements, media, and tactile mark-making over "by Artist" phrasing so the model never draws a signature.
 3. BOLD LEGIBLE INKWORK & POSITIVE PHRASING:
    - Atkinson dithering crushes dark tones into solid black blocks and erases ultra-faint hairline marks. Use confident, medium-bold, clearly readable mark-making against generous untouched pure bright white space (55–75% bright white for BW/BWR, 40%+ luminous white/sky for COLOR).
    - NEVER write: dark, shadow, shadows, gloomy, somber, night, black background, gray, grey, muddy, margin, border, frame, or "no ...".
